@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Reels — All Indian Exams</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0b1120; color: #f8fafc; height: 100dvh; overflow: hidden; }
+
+    #lockScreen {
+      position: fixed; inset: 0; z-index: 50;
+      background: #0b1120; padding: 20px;
+      display: flex; flex-direction: column; gap: 12px;
+      overflow-y: auto;
+    }
+    #lockScreen.hidden { display: none; }
+    .lock-header { position: sticky; top: 0; background: #0b1120; padding: 6px 0 12px; z-index: 2; }
+    .search-box {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid #334155; background: #111827; color: #fff; font-size: 15px;
+      margin-top: 10px; outline: none;
+    }
+    .search-box:focus { border-color: #38bdf8; }
+
+    .exam-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding-bottom: 30px; }
+    .exam-btn {
+      padding: 14px 16px; border-radius: 14px; border: 1px solid #334155;
+      background: #1e293b; color: #fff; font-size: 15px; text-align: left;
+      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .exam-btn small { color: #94a3b8; display: block; font-size: 12px; margin-top: 2px; }
+    .exam-btn:active { transform: scale(0.99); border-color: #38bdf8; background: #0f172a; }
+
+    header {
+      position: relative; z-index: 10;
+      height: 56px; padding: 0 14px; background: #111827;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 1px solid #1f2937;
+    }
+    .exam-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .change-btn {
+      flex-shrink: 0; padding: 7px 12px; border-radius: 999px; border: 1px solid #38bdf8;
+      background: #0f172a; color: #38bdf8; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    main {
+      position: relative; z-index: 1;
+      height: calc(100dvh - 56px);
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+    .card {
+      height: calc(100dvh - 56px);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      padding: 24px 20px;
+      display: flex; flex-direction: column; justify-content: center; gap: 16px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .meta { font-size: 12px; color: #38bdf8; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+    .counter { font-size: 12px; color: #94a3b8; }
+    .question { font-size: 22px; line-height: 1.38; font-weight: 700; }
+    .reveal-btn {
+      width: fit-content; padding: 12px 18px; border-radius: 10px;
+      border: 0; background: #2563eb; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .answer {
+      display: none; padding: 15px; border-radius: 12px;
+      background: #1e293b; border-left: 4px solid #22c55e; color: #dcfce7;
+      font-size: 16px; line-height: 1.55;
+    }
+    .answer.show { display: block; }
+    .swipe-hint { margin-top: 8px; font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <section id="lockScreen">
+    <div class="lock-header">
+      <p class="meta">Step 1 • Mandatory Selection</p>
+      <h1 style="font-size:22px; margin-top:4px;">Kis Exam ki Tayari Karni Hai?</h1>
+      <p style="color:#94a3b8; font-size:13px; margin-top:4px;">Kisi bhi exam par tap karo — turant uske study reels unlock ho jayenge.</p>
+      <input id="examSearch" class="search-box" type="text" placeholder="Search exam (e.g. SSC, UPSC, UPSSSC, NEET, GST)..." oninput="filterExams()" />
+    </div>
+    <div id="examList" class="exam-grid"></div>
+  </section>
+
+  <header>
+    <div class="exam-title" id="activeExamLabel">Exam Chuno</div>
+    <button class="change-btn" type="button" onclick="openLock()">Exam Badlo</button>
+  </header>
+
+  <main id="feed"></main>
+
+  <script>
+    const EXAMS = [
+      { id: "ssc-cgl-chsl", name: "SSC CGL / CHSL / MTS", group: "Central Govt" },
+      { id: "upsc-cse", name: "UPSC CSE (IAS / IPS)", group: "Civil Services" },
+      { id: "rrb-ntpc-groupd", name: "RRB NTPC / ALP / Group D", group: "Railways" },
+      { id: "banking-ibps-sbi", name: "Banking (IBPS / SBI PO & Clerk)", group: "Banking" },
+      { id: "uppsc-upsssc", name: "UPPSC / UPSSSC PET & Lekhpal", group: "State Govt (UP)" },
+      { id: "police-si", name: "State Police / SI Constable", group: "State Govt" },
+      { id: "defence-nda-cds", name: "Defence (NDA / CDS / AFCAT)", group: "Defence" },
+      { id: "nielit-olevel", name: "NIELIT O Level / CCC", group: "Computer" },
+      { id: "accounts-gst", name: "Accounts, Tally & GST", group: "Commerce" },
+      { id: "ctet-tet", name: "CTET / UPTET / KVS Teaching", group: "Teaching" },
+      { id: "cuet-ug-pg", name: "CUET UG / PG", group: "Entrance" },
+      { id: "jee-main-adv", name: "JEE Main / Advanced", group: "Engineering" },
+      { id: "neet-ug", name: "NEET UG", group: "Medical" },
+      { id: "gate", name: "GATE", group: "Engineering" },
+      { id: "clat-judiciary", name: "CLAT / Judiciary", group: "Law" },
+      { id: "current-affairs", name: "Daily Current Affairs & Static GK", group: "General" }
+    ];
+
+    const CUSTOM_CARDS = {
+      "nielit-olevel": [
+        { subject: "Python", type: "MCQ", q: "List aur Tuple mein kya farq hai?", a: "List mutable hoti hai (modify ho sakti hai), Tuple immutable hoti hai." },
+        { subject: "Python", type: "Note", q: "list[::-1] kya karta hai?", a: "List ko reverse order mein copy karta hai." },
+        { subject: "IoT / Basics", type: "MCQ", q: "HTTP status code 404 ka matlab kya hai?", a: "Requested resource server par nahi mila (Not Found)." }
+      ],
+      "accounts-gst": [
+        { subject: "GST", type: "MCQ", q: "RCM ka full form kya hai?", a: "Reverse Charge Mechanism." },
+        { subject: "Accounting", type: "Note", q: "Golden Rule — Real Account", a: "Debit what comes in, Credit what goes out." },
+        { subject: "GST", type: "MCQ", q: "HSN code kis cheez ke liye hota hai?", a: "Goods (aur SAC services) ko classify karne ke liye." }
+      ]
+    };
+
+    let EXTERNAL_CARDS = [];
+    const STORAGE_KEY = "study_reels_selected_exam_id";
+    const lockScreen = document.getElementById("lockScreen");
+    const examListEl = document.getElementById("examList");
+    const feedEl = document.getElementById("feed");
+    const activeLabelEl = document.getElementById("activeExamLabel");
+
+    async function loadExternalCards() {
+      try {
+        const res = await fetch("./cards.json", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data)) EXTERNAL_CARDS = data;
+      } catch (_) {}
+    }
+
+    function getCardsForExam(examObj) {
+      const fromJson = EXTERNAL_CARDS.filter(c => c.examId === examObj.id);
+      if (fromJson.length) return fromJson;
+      if (CUSTOM_CARDS[examObj.id]) return CUSTOM_CARDS[examObj.id];
+      return [
+        { subject: examObj.group, type: "Concept", q: `${examObj.name} — High-yield revision rule kya hai?`, a: "PYQ patterns + short formula/fact cards ko daily 15-minute recall cycle mein revise karo." },
+        { subject: "Polity / GK", type: "MCQ", q: "Bharat ke Samvidhan mein Fundamental Rights kis bhag mein hain?", a: "Part III (Articles 12 se 35 tak)." },
+        { subject: "Accuracy Tip", type: "Note", q: "Negative marking wale paper mein elimination kaise karein?", a: "Pehle 2 guaranteed wrong options hatao; agar 50-50 bache tabhi calculated guess lo." },
+        { subject: "Revision", type: "Flashcard", q: "Active Recall vs Re-reading mein fast kaun hai?", a: "Active Recall — bina dekhe answer sochna memory retention ko kaafi boost karta hai." }
+      ];
+    }
+
+    function renderExams(filterText = "") {
+      const q = filterText.trim().toLowerCase();
+      const filtered = EXAMS.filter(e =>
+        e.name.toLowerCase().includes(q) || e.group.toLowerCase().includes(q)
+      );
+      examListEl.innerHTML = "";
+
+      filtered.forEach(exam => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "exam-btn";
+        btn.innerHTML = `<div><strong>${exam.name}</strong><small>${exam.group}</small></div><span>→</span>`;
+        btn.addEventListener("click", () => selectExam(exam.id));
+        examListEl.appendChild(btn);
+      });
+    }
+
+    function selectExam(examId) {
+      const examObj = EXAMS.find(e => e.id === examId) || EXAMS[0];
+      try { localStorage.setItem(STORAGE_KEY, examObj.id); } catch (_) {}
+      lockScreen.classList.add("hidden");
+      renderFeed(examObj);
+    }
+
+    function openLock() {
+      lockScreen.classList.remove("hidden");
+      const inp = document.getElementById("examSearch");
+      if (inp) inp.focus();
+    }
+
+    function renderFeed(examObj) {
+      activeLabelEl.textContent = examObj.name;
+      const cards = getCardsForExam(examObj);
+      feedEl.innerHTML = "";
+
+      cards.forEach((item, idx) => {
+        const sec = document.createElement("article");
+        sec.className = "card";
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = `${examObj.group} • ${item.subject} • ${item.type}`;
+
+        const counter = document.createElement("div");
+        counter.className = "counter";
+        counter.textContent = `Reel ${idx + 1} / ${cards.length}`;
+
+        const qEl = document.createElement("div");
+        qEl.className = "question";
+        qEl.textContent = item.q;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "reveal-btn";
+        btn.textContent = "Answer / Explanation Dekho";
+
+        const ans = document.createElement("div");
+        ans.className = "answer";
+        ans.textContent = item.a;
+
+        btn.addEventListener("click", () => {
+          ans.classList.toggle("show");
+          btn.textContent = ans.classList.contains("show") ? "Answer Chhupao" : "Answer / Explanation Dekho";
+        });
+
+        const hint = document.createElement("div");
+        hint.className = "swipe-hint";
+        hint.textContent = idx < cards.length - 1 ? "↑ Upar swipe karke agla card dekho" : "End of batch — Exam Badlo se dusra paper chuno";
+
+        sec.append(meta, counter, qEl, btn, ans, hint);
+        feedEl.appendChild(sec);
+      });
+
+      feedEl.scrollTop = 0;
+    }
+
+    window.filterExams = () => {
+      const val = document.getElementById("examSearch").value || "";
+      renderExams(val);
+    };
+
+    (async function init() {
+      renderExams();
+      await loadExternalCards();
+      let savedId = null;
+      try { savedId = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+      if (savedId && EXAMS.some(e => e.id === savedId)) {
+        selectExam(savedId);
+      } else {
+        openLock();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+[
+  {
+    "examId": "nielit-olevel",
+    "subject": "Python",
+    "type": "MCQ",
+    "q": "List aur Tuple mein kya farq hai?",
+    "a": "List mutable hoti hai (badal sakte hain), Tuple immutable hoti hai."
+  },
+  {
+    "examId": "accounts-gst",
+    "subject": "GST",
+    "type": "MCQ",
+    "q": "RCM ka full form kya hai?",
+    "a": "Reverse Charge Mechanism."
+  },
+  {
+    "examId": "ssc-cgl-chsl",
+    "subject": "Polity",
+    "type": "Note",
+    "q": "Fundamental Rights kis Part mein hain?",
+    "a": "Part III (Articles 12 se 35)."
+  },
+  {
+    "examId": "uppsc-upsssc",
+    "subject": "UP GK",
+    "type": "MCQ",
+    "q": "Uttar Pradesh mein Total Divisions kitne hain?",
+    "a": "18 divisions (mandals) hain."
+  }
+]
