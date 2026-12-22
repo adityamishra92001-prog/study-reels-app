@@ -1,4 +1,4 @@
-name: Build Android AAB
+name: Build Android APK
 
 on:
   workflow_dispatch:
@@ -30,20 +30,26 @@ jobs:
           if [ -f cards.json ]; then cp cards.json www/; fi
           if [ -d icons ]; then cp -r icons www/; fi
 
-      - name: Init Capacitor Android
+      - name: Setup Capacitor Android
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "Study Reels" "com.studyreels.app" --web-dir www
-          npx cap add android
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.studyreels.app",
+            "appName": "Study Reels",
+            "webDir": "www"
+          }
+          EOF
+          npx cap add android --no-interactive || npx cap add android
           npx cap sync android
 
-      - name: Build release AAB
+      - name: Build debug APK
         working-directory: android
-        run: ./gradlew bundleRelease
+        run: ./gradlew assembleDebug --no-daemon
 
-      - name: Upload AAB artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: study-reels-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          name: study-reels-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
